@@ -17,6 +17,7 @@ A reproduction of **Method 4** from the paper:
 ---
 
 ## 📋 Table of Contents
+
 - [Overview](#-overview)
 - [Demo](#-demo)
 - [Architecture](#-architecture)
@@ -32,6 +33,7 @@ A reproduction of **Method 4** from the paper:
 This project implements a **Transformer-based accident detection system** that classifies dashcam / CCTV videos as `ACCIDENT` or `NORMAL`.
 
 **Key components:**
+
 - **Dual-stream feature extraction**: ResNet-50 extracts spatial (RGB) and motion (Dense Optical Flow) features
 - **Feature concatenation**: RGB (2048-d) + Flow (2048-d) → 4096-d per frame
 - **Transformer Encoder**: 3 layers, 8 heads with sinusoidal positional encoding
@@ -43,16 +45,19 @@ This project implements a **Transformer-based accident detection system** that c
 ## 🎬 Demo
 
 ### Optical Flow Visualization
+>
 > Side-by-side comparison: RGB frame (left) vs Dense Optical Flow HSV (right)
 
 ![Optical Flow](visualize/assets/optical_flow.gif)
 
 ### Inference Demo
+>
 > Model prediction overlay with confidence score
 
 ![Inference Demo](visualize/assets/inference_demo.gif)
 
 ### Training Curves
+>
 > Loss and Accuracy animated across epochs
 
 ![Training Curves](visualize/assets/training_curves.gif)
@@ -100,6 +105,7 @@ ResNet-50 (RGB)     ResNet-50 (Optical Flow)
 ## 📦 Dataset
 
 **Car Crash Dataset (CCD)**
+
 | Split | Normal | Accident | Total |
 |-------|--------|----------|-------|
 | Train | ~2,363 | ~1,181   | ~3,544 |
@@ -146,7 +152,7 @@ Pre-extracted features (`.npy`) are stored per video as `[T × 4096]` tensors.
 ### 1. Clone & Install
 
 ```bash
-git clone https://github.com/<your-github-username>/traffic-accident-detection-transformer.git
+git clone https://github.com/hiiluo08/traffic-accident-detection-transformer.git
 cd traffic-accident-detection-transformer
 pip install -r requirements.txt
 ```
@@ -208,8 +214,6 @@ python visualize/04_inference_demo.py
 | Test Loss | *TBD after training* |
 | Best Val Accuracy | *TBD after training* |
 
-> Training logs are available on [WandB](https://wandb.ai/DADN_AI/DADN-TAD-paper-reproduction).
-> ⚠️ Make sure the WandB project is set to **Public** (Project Settings → Privacy) before sharing this link.
 
 ---
 
