@@ -1,0 +1,11 @@
+* text=auto eol=lf
+*.gif binary
+*.mp4 binary
+*.avi binary
+*.mov binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.npy binary
+*.pth binary
+*.pt binary

@@ -1,0 +1,50 @@
+# ── Python cache ──────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# ── Jupyter Notebook ──────────────────────────────────────────────────────────
+*.ipynb
+.ipynb_checkpoints/
+
+# ── Paper PDF ─────────────────────────────────────────────────────────────────
+*.pdf
+
+# ── Model checkpoints (thường rất nặng) ──────────────────────────────────────
+checkpoints/
+*.pth
+*.pt
+*.ckpt
+
+# ── Pre-extracted features (rất nặng, hàng chục GB) ──────────────────────────
+*.npy
+
+# ── Dataset gốc (không commit raw video lên GitHub) ──────────────────────────
+# videos/   ← comment dòng này nếu muốn commit sample videos
+# data/
+
+# ── Wandb local logs ──────────────────────────────────────────────────────────
+wandb/
+.wandb/
+
+# ── Môi trường ảo ─────────────────────────────────────────────────────────────
+venv/
+.venv/
+env/
+*.egg-info/
+
+# ── IDE / OS ──────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# ── Sample videos (Car Crash Dataset — không redistribute) ───────────────────
+*.mp4
+*.avi
+*.mov
+
+# ── Temp ─────────────────────────────────────────────────────────────────────
+*.log
+tmp/
