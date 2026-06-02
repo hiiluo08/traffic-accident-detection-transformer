@@ -22,8 +22,9 @@ checkpoints/
 *.h5
 *.hdf5
 
-# ── Dataset gốc (không commit raw video lên GitHub) ──────────────────────────
-# videos/   ← comment dòng này nếu muốn commit sample videos
+# ── Dataset / local artifacts (ACCIDENT Benchmark, không commit raw data) ─────
+videos/
+visualize/
 # data/
 
 # ── Wandb local logs ──────────────────────────────────────────────────────────

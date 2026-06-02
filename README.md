@@ -142,6 +142,10 @@ PYTHONPATH=src pytest -v
 
 Full extraction and training require the ACCIDENT dataset and a GPU environment.
 
+## Local-only Assets
+
+The repository does not track `videos/` or `visualize/` anymore. Those folders were tied to old local/sample assets and are ignored to avoid confusion with the current ACCIDENT Benchmark workflow. Keep raw ACCIDENT videos, generated visualizations, HDF5 feature files, and checkpoints outside Git or under ignored local paths.
+
 ---
 
 Made with ❤️ for **ĐAĐN — Artificial Intelligence** course project.
