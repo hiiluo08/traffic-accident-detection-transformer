@@ -19,6 +19,8 @@ checkpoints/
 
 # ── Pre-extracted features (rất nặng, hàng chục GB) ──────────────────────────
 *.npy
+*.h5
+*.hdf5
 
 # ── Dataset gốc (không commit raw video lên GitHub) ──────────────────────────
 # videos/   ← comment dòng này nếu muốn commit sample videos
@@ -37,6 +39,7 @@ env/
 # ── IDE / OS ──────────────────────────────────────────────────────────────────
 .vscode/
 .idea/
+.claude/
 .DS_Store
 Thumbs.db
 
