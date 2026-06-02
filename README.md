@@ -1,253 +1,147 @@
-# 🚗 Traffic Accident Detection using Transformer
+# 🚗 Multitask Traffic Accident Detection on ACCIDENT Benchmark
 
-<div align="center">
+This project refactors the notebook [multitask-traffic-accident-detection.ipynb](multitask-traffic-accident-detection.ipynb) into a modular Python package under [src/traffic_accident/](src/traffic_accident/).
 
-![Pipeline](visualize/assets/pipeline.gif)
+## Overview
 
-[![Python](https://img.shields.io/badge/Python-3.10%2B-blue?logo=python)](https://www.python.org/)
-[![PyTorch](https://img.shields.io/badge/PyTorch-2.0%2B-EE4C2C?logo=pytorch)](https://pytorch.org/)
-[![WandB](https://img.shields.io/badge/Weights_&_Biases-FFBE00?logo=wandb)](https://wandb.ai/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+The pipeline detects traffic accidents with three multitask outputs:
 
-A reproduction of **Method 4** from the paper:  
-> *"Surveillance Video-Based Traffic Accident Detection Using Transformer Architecture"* (2025)
+- **When:** temporal accident localization over sampled frames.
+- **Where:** normalized spatial accident location `[x, y]`.
+- **What:** 5-class crash type classification: Head-on, Rear-end, T-bone, Sideswipe, Single.
 
-</div>
+## Feature Pipeline
 
----
+Each sampled frame is represented by a 1538-dimensional vector:
 
-## 📋 Table of Contents
+- RGB DINOv2 ViT-B/14 feature: 768 dimensions.
+- Local optical-flow DINOv2 feature: 768 dimensions.
+- Physical dynamics: OSD and ARD, 2 dimensions.
 
-- [Overview](#-overview)
-- [Demo](#-demo)
-- [Architecture](#-architecture)
-- [Dataset](#-dataset)
-- [Project Structure](#-project-structure)
-- [Getting Started](#-getting-started)
-- [Results](#-results)
+Feature extraction follows the notebook logic:
 
----
+1. Sample every 5th video frame and resize width to 640 while preserving aspect ratio.
+2. Detect vehicles with YOLOv5s for COCO classes car, motorcycle, bus, and truck.
+3. Extract RGB semantic features using DINOv2 ViT-B/14.
+4. Compute Farneback optical flow only inside detected vehicle masks and extract DINOv2 features from the flow visualization.
+5. Compute physical dynamics features:
+   - **OSD:** object-size difference from total detected-box area changes.
+   - **ARD:** aspect-ratio difference from mean detected-box aspect-ratio changes.
+6. Concatenate `[rgb_768, flow_768, osd_1, ard_1]` into `[T, 1538]` float32 features.
 
-## 🔍 Overview
+Features are stored in HDF5 with groups:
 
-This project implements a **Transformer-based accident detection system** that classifies dashcam / CCTV videos as `ACCIDENT` or `NORMAL`.
+- `features/{video_id}`
+- `physical_dynamics/{video_id}`
+- `bboxes/{video_id}`
+- `flow_mags/{video_id}`
+- `metadata/{video_id}`
 
-**Key components:**
+## Model
 
-- **Dual-stream feature extraction**: ResNet-50 extracts spatial (RGB) and motion (Dense Optical Flow) features
-- **Feature concatenation**: RGB (2048-d) + Flow (2048-d) → 4096-d per frame
-- **Transformer Encoder**: 3 layers, 8 heads with sinusoidal positional encoding
-- **Masked mean pooling**: handles variable-length video sequences
-- **Dataset**: [Car Crash Dataset (CCD)](https://github.com/Cogito2012/CarCrashDataset) — 3000 normal + 1500 accident videos
+The model is a multitask Transformer pipeline with:
 
----
+- Cross-attention fusion between local-flow and RGB DINOv2 features.
+- BiGRU temporal modeling.
+- Sinusoidal positional encoding.
+- Transformer encoder layers.
+- Temporal, spatial, 5-class crash-type, and binary single-vs-non-single heads.
 
-## 🎬 Demo
+Training uses the notebook's main techniques: DropFrame, optional manifold mixup, OHEM focal loss, supervised contrastive loss, PCGrad, AMP, weighted sampling, cosine scheduling, early stopping, and final best-checkpoint evaluation.
 
-### Optical Flow Visualization
->
-> Side-by-side comparison: RGB frame (left) vs Dense Optical Flow HSV (right)
+## Project Structure
 
-![Optical Flow](visualize/assets/optical_flow.gif)
-
-### Inference Demo
->
-> Model prediction overlay with confidence score
-
-![Inference Demo](visualize/assets/inference_demo.gif)
-
-### Training Curves
->
-> Loss and Accuracy animated across epochs
-
-![Training Curves](visualize/assets/training_curves.gif)
-
----
-
-## 🏗 Architecture
-
-```
-Video Input
-    │
-    ▼
-Frame Sampling (every 5th frame)
-    │
-    ├──────────────────────┐
-    ▼                      ▼
-ResNet-50 (RGB)     ResNet-50 (Optical Flow)
-(2048-d / frame)    (2048-d / frame)
-    │                      │
-    └──────────┬───────────┘
-               ▼
-        Concatenate → [T × 4096]
-               │
-               ▼
-     Linear Projection → [T × 512]
-               │
-               ▼
-    Positional Encoding (Sinusoidal)
-               │
-               ▼
-    Transformer Encoder (3 layers, 8 heads)
-               │
-               ▼
-      Masked Mean Pooling → [512]
-               │
-               ▼
-      Linear Classifier → [2]
-               │
-               ▼
-    ACCIDENT / NORMAL
+```text
+src/
+├── traffic_accident/
+│   ├── config.py
+│   ├── constants.py
+│   ├── environment.py
+│   ├── data/
+│   ├── features/
+│   ├── models/
+│   ├── training/
+│   ├── evaluation/
+│   └── cli/
+├── extract_features.py
+├── train.py
+└── evaluate.py
 ```
 
----
+The top-level [src/extract_features.py](src/extract_features.py), [src/train.py](src/train.py), and [src/evaluate.py](src/evaluate.py) files are compatibility wrappers for the modular CLIs.
 
-## 📦 Dataset
-
-**Car Crash Dataset (CCD)**
-
-| Split | Normal | Accident | Total |
-|-------|--------|----------|-------|
-| Train | ~2,363 | ~1,181   | ~3,544 |
-| Val   | ~338   | ~169     | ~507  |
-| Test  | ~300   | ~150     | ~450  |
-
-Pre-extracted features (`.npy`) are stored per video as `[T × 4096]` tensors.  
-> ⚠️ Raw videos and `.npy` features are **not included** in this repo (too large). See [Getting Started](#-getting-started) for setup.
-
----
-
-## 📁 Project Structure
-
-```
-ĐAĐN_TTNT/
-│
-├── src/
-│   ├── config.py            # All hyperparameters & paths
-│   ├── extract_features.py  # ResNet50 RGB + Dense Optical Flow extraction
-│   ├── dataset.py           # CarCrashDataset, collate_fn, DataLoaders
-│   ├── model.py             # PositionalEncoding + AccidentDetector
-│   └── train.py             # Training / eval / test loop + WandB logging
-│
-├── visualize/
-│   ├── 01_pipeline_animation.py     # GIF: system pipeline
-│   ├── 02_optical_flow_demo.py      # GIF: optical flow side-by-side
-│   ├── 03_training_curves_animation.py  # GIF: training curves from WandB
-│   ├── 04_inference_demo.py         # GIF: inference with label overlay
-│   └── assets/                      # Output GIFs (used in README)
-│
-├── videos/
-│   ├── accident/            # Sample accident videos for visualization
-│   └── normal/              # Sample normal videos for visualization
-│
-├── requirements.txt
-├── .gitignore
-└── README.md
-```
-
----
-
-## 🚀 Getting Started
-
-### 1. Clone & Install
+## Installation
 
 ```bash
-git clone https://github.com/hiiluo08/traffic-accident-detection-transformer.git
-cd traffic-accident-detection-transformer
 pip install -r requirements.txt
 ```
 
-### 2. Prepare Dataset
+DINOv2 and YOLOv5 are loaded lazily through `torch.hub` only when feature extraction is executed.
 
-Download [CCD dataset](https://github.com/Cogito2012/CarCrashDataset) and set the `DATA_DIR` environment variable (recommended) or edit `src/config.py`:
+## Commands
 
-```bash
-# Option A — environment variable (no code change needed)
-export DATA_DIR="/path/to/CCD"
-
-# Option B — edit src/config.py directly
-DATA_DIR = "/path/to/CCD"   # Root folder containing accident/ and normal/
-```
-
-### 3. Extract Features (run once)
+Inspect an existing HDF5 feature file:
 
 ```bash
-python src/extract_features.py
+PYTHONPATH=src python -m traffic_accident.cli.inspect_hdf5 --h5 features/accident_features_dinov2_with_osd_ard_v1.h5
 ```
 
-This creates `.npy` files in `DATA_DIR/features/accident/` and `DATA_DIR/features/normal/`.
-
-### 4. Train
+Extract features:
 
 ```bash
-# Login to WandB first
-wandb login
-
-python src/train.py
+PYTHONPATH=src python -m traffic_accident.cli.extract_features \
+  --dataset-root /path/to/accident \
+  --output-h5 /path/to/accident_features_dinov2_with_osd_ard_v1.h5
 ```
 
-Training automatically resumes from the latest checkpoint if one exists.
-
-### 5. Generate Visualizations
+Train and automatically evaluate the best checkpoint:
 
 ```bash
-# Pipeline animation
-python visualize/01_pipeline_animation.py
-
-# Optical flow demo (uses sample videos in videos/)
-python visualize/02_optical_flow_demo.py
-
-# Training curves (fetches data from WandB automatically)
-python visualize/03_training_curves_animation.py
-
-# Inference demo
-python visualize/04_inference_demo.py
+PYTHONPATH=src python -m traffic_accident.cli.train \
+  --dataset-root /path/to/accident \
+  --h5 /path/to/accident_features_dinov2_with_osd_ard_v1.h5
 ```
+
+Evaluate an existing checkpoint:
+
+```bash
+PYTHONPATH=src python -m traffic_accident.cli.evaluate \
+  --h5 /path/to/accident_features_dinov2_with_osd_ard_v1.h5 \
+  --checkpoint /path/to/sota_pcgrad_osd_ard_model.pth
+```
+
+## Kaggle and Local Configuration
+
+On Kaggle, defaults follow the notebook paths under `/kaggle/input` and `/kaggle/working`.
+
+Locally, pass paths through CLI arguments or environment variables:
+
+```bash
+export ACCIDENT_H5_INPUT_PATH=/path/to/features.h5
+export ACCIDENT_H5_OUTPUT_PATH=/path/to/features.h5
+export ACCIDENT_CKPT_DIR=/path/to/checkpoints
+```
+
+On Windows PowerShell:
+
+```powershell
+$env:PYTHONPATH = "src"
+$env:ACCIDENT_H5_INPUT_PATH = "D:/path/to/features.h5"
+$env:ACCIDENT_H5_OUTPUT_PATH = "D:/path/to/features.h5"
+$env:ACCIDENT_CKPT_DIR = "D:/path/to/checkpoints"
+```
+
+## Verification
+
+Local smoke checks:
+
+```bash
+PYTHONPATH=src python -m compileall src
+PYTHONPATH=src pytest -v
+```
+
+Full extraction and training require the ACCIDENT dataset and a GPU environment.
 
 ---
 
-## 📊 Results
-
-| Metric | Value |
-|--------|-------|
-| Test Accuracy | *TBD after training* |
-| Test Loss | *TBD after training* |
-| Best Val Accuracy | *TBD after training* |
-
-
----
-
-## ⚙️ Hyperparameters
-
-| Parameter | Value |
-|-----------|-------|
-| Feature dim (input) | 4096 (RGB 2048 + Flow 2048) |
-| d_model | 512 |
-| Attention heads | 8 |
-| Encoder layers | 3 |
-| FFN dim | 2048 |
-| Dropout | 0.1 |
-| Learning rate | 1e-5 |
-| Batch size | 4 |
-| Epochs | 20 |
-| Optimizer | AdamW |
-| Scheduler | CosineAnnealingLR |
-| Loss | CrossEntropyLoss (weighted 1:2) |
-
----
-
-## 📄 Reference
-
-```bibtex
-@article{trafficaccident2025,
-  title   = {Surveillance Video-Based Traffic Accident Detection Using Transformer Architecture},
-  year    = {2025},
-  url     = {https://arxiv.org/abs/2512.11350}
-}
-```
-
----
-
-<div align="center">
-Made with ❤️ for <strong>ĐAĐN — Artificial Intelligence</strong> course project
-</div>
+Made with ❤️ for **ĐAĐN — Artificial Intelligence** course project.
