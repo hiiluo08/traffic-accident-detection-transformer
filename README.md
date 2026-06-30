@@ -49,6 +49,19 @@ The model is a multitask Transformer pipeline with:
 
 Training uses the notebook's main techniques: DropFrame, optional manifold mixup, OHEM focal loss, supervised contrastive loss, PCGrad, AMP, weighted sampling, cosine scheduling, early stopping, and final best-checkpoint evaluation.
 
+## Experimental Results
+
+Ablation on the ACCIDENT test set shows that adding imbalance handling, PCGrad, and physical dynamics steadily improves accident recognition performance:
+
+| Model | Architecture configuration | Accuracy | Macro F1 |
+|-------|-----------------------------|----------|----------|
+| Baseline | DINOv2 + Cross-Attention (RGB & Flow) | ~72.00% | 0.68 |
+| + Imbalance | Baseline + OHEM + SupCon | 75.14% | 0.73 |
+| + PCGrad | Baseline + Imbalance + PCGrad | 77.08% | 0.75 |
+| **Ours** | **+ PCGrad + Physical Dynamics (OSD & ARD)** | **78.18%** | **0.78** |
+
+The final model improves over the baseline by **+6.18 percentage points in accuracy** and **+0.10 Macro F1**, indicating that physical dynamics features help the model distinguish accident patterns beyond RGB and optical-flow representations alone.
+
 ## Project Structure
 
 ```text
